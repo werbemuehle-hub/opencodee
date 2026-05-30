@@ -29,6 +29,8 @@ export type Event =
   | EventSessionIdle
   | EventMcpToolsChanged
   | EventMcpBrowserOpenFailed
+  | EventMcpResourceUpdated
+  | EventMcpResourceListChanged
   | EventCommandExecuted
   | EventProjectUpdated
   | EventSessionCompacted
@@ -831,6 +833,8 @@ export type GlobalEvent = {
     | EventSessionIdle
     | EventMcpToolsChanged
     | EventMcpBrowserOpenFailed
+    | EventMcpResourceUpdated
+    | EventMcpResourceListChanged
     | EventCommandExecuted
     | EventProjectUpdated
     | EventSessionCompacted
@@ -2682,6 +2686,23 @@ export type EventMcpBrowserOpenFailed = {
   properties: {
     mcpName: string
     url: string
+  }
+}
+
+export type EventMcpResourceUpdated = {
+  id: string
+  type: "mcp.resource.updated"
+  properties: {
+    server: string
+    uri: string
+  }
+}
+
+export type EventMcpResourceListChanged = {
+  id: string
+  type: "mcp.resource.list.changed"
+  properties: {
+    server: string
   }
 }
 
