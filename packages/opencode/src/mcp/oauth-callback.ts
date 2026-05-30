@@ -4,6 +4,7 @@ import * as Log from "@opencode-ai/core/util/log"
 import { OAUTH_CALLBACK_PORT, OAUTH_CALLBACK_PATH, parseRedirectUri } from "./oauth-provider"
 
 const log = Log.create({ service: "mcp.oauth-callback" })
+const OAUTH_CALLBACK_HOST = "127.0.0.1"
 
 // Current callback server configuration (may differ from defaults if custom redirectUri is used)
 let currentPort = OAUTH_CALLBACK_PORT
@@ -161,8 +162,8 @@ export async function ensureRunning(redirectUri?: string): Promise<void> {
 
   server = createServer(handleRequest)
   await new Promise<void>((resolve, reject) => {
-    server!.listen(currentPort, () => {
-      log.info("oauth callback server started", { port: currentPort, path: currentPath })
+    server!.listen(currentPort, OAUTH_CALLBACK_HOST, () => {
+      log.info("oauth callback server started", { host: OAUTH_CALLBACK_HOST, port: currentPort, path: currentPath })
       resolve()
     })
     server!.on("error", reject)
