@@ -217,6 +217,9 @@ export function RunFooterView(props: RunFooterViewProps) {
   const additionalQueue = createMemo(() => Math.max(0, queue() - queuedPrompts().length))
   const duration = createMemo(() => props.state().duration)
   const usage = createMemo(() => props.state().usage)
+  const usageLabel = createMemo(() =>
+    busy() && duration().length > 0 && usage().length > 0 ? `(${duration()} · ${usage()})` : usage(),
+  )
   const interruptKey = createMemo(() => interrupt() || "/exit")
   const runTheme = createMemo(() => props.theme ?? RUN_THEME_FALLBACK)
   const theme = createMemo(() => runTheme().footer)
@@ -790,9 +793,9 @@ export function RunFooterView(props: RunFooterViewProps) {
                                 {additionalQueue()} queued
                               </text>
                             </Show>
-                            <Show when={usage().length > 0}>
+                            <Show when={usageLabel().length > 0}>
                               <text id="run-direct-footer-usage" fg={theme().muted} wrapMode="none" truncate>
-                                {usage()}
+                                {usageLabel()}
                               </text>
                             </Show>
                             <Show when={command().length > 0 && hints().command}>
