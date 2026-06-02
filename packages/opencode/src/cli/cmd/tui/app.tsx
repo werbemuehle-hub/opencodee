@@ -20,6 +20,7 @@ import {
 } from "solid-js"
 import { win32DisableProcessedInput, win32FlushInputBuffer, win32InstallCtrlCGuard } from "./win32"
 import { Flag } from "@opencode-ai/core/flag/flag"
+import { computeStatusLight } from "@opencode-ai/core/session/status-light"
 import semver from "semver"
 import { DialogProvider, useDialog } from "@tui/ui/dialog"
 import { DialogProvider as DialogProviderList } from "@tui/component/dialog-provider"
@@ -451,29 +452,50 @@ function App(props: { onSnapshot?: () => Promise<string[]> }) {
     kv.get("paste_summary_enabled", !sync.data.config.experimental?.disable_paste_summary),
   )
 
+  const STATUS_EMOJI = { green: "\u{1F7E2} ", yellow: "\u{1F7E1} ", red: "\u{1F534} " } as const
+
+  const trafficLight = createMemo(() => {
+    if (!sync.data.config.status_light) return ""
+    if (route.data.type === "home") return STATUS_EMOJI.green
+    if (route.data.type !== "session") return ""
+    const sid = route.data.sessionID
+    const messages = sync.data.message[sid]
+    const lastAssistant = messages?.findLast((m) => m.role === "assistant")
+    const color = computeStatusLight({
+      enabled: true,
+      sessionStatus: sync.data.session_status?.[sid],
+      messages,
+      pendingInput:
+        (sync.data.permission?.[sid]?.length ?? 0) > 0
+        || (sync.data.question?.[sid]?.length ?? 0) > 0,
+      parts: lastAssistant ? sync.data.part[lastAssistant.id] : undefined,
+    })
+    return color ? STATUS_EMOJI[color] : ""
+  })
+
   // Update terminal window title based on current route and session
   createEffect(() => {
     if (!terminalTitleEnabled() || Flag.OPENCODE_DISABLE_TERMINAL_TITLE) return
 
     if (route.data.type === "home") {
-      renderer.setTerminalTitle("OpenCode")
+      renderer.setTerminalTitle(trafficLight() + "OpenCode")
       return
     }
 
     if (route.data.type === "session") {
       const session = sync.session.get(route.data.sessionID)
       if (!session || SessionApi.isDefaultTitle(session.title)) {
-        renderer.setTerminalTitle("OpenCode")
+        renderer.setTerminalTitle(trafficLight() + "OpenCode")
         return
       }
 
       const title = session.title.length > 40 ? session.title.slice(0, 37) + "..." : session.title
-      renderer.setTerminalTitle(`OC | ${title}`)
+      renderer.setTerminalTitle(trafficLight() + `OC | ${title}`)
       return
     }
 
     if (route.data.type === "plugin") {
-      renderer.setTerminalTitle(`OC | ${route.data.id}`)
+      renderer.setTerminalTitle(trafficLight() + `OC | ${route.data.id}`)
     }
   })
 
