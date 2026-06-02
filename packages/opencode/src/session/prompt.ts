@@ -49,6 +49,7 @@ import { TaskTool, type TaskPromptOps } from "@/tool/task"
 import { SessionRunState } from "./run-state"
 import { RuntimeFlags } from "@/effect/runtime-flags"
 import { EventV2Bridge } from "@/event-v2-bridge"
+import { Skill } from "@/skill"
 import { Database } from "@opencode-ai/core/database/database"
 import { SessionEvent } from "@opencode-ai/core/session/event"
 import { ModelV2 } from "@opencode-ai/core/model"
@@ -127,6 +128,7 @@ export const layer = Layer.effect(
     const sys = yield* SystemPrompt.Service
     const llm = yield* LLM.Service
     const references = yield* Reference.Service
+    const skill = yield* Skill.Service
     const events = yield* EventV2Bridge.Service
     const flags = yield* RuntimeFlags.Service
     const database = yield* Database.Service
@@ -1064,6 +1066,21 @@ export const layer = Layer.effect(
           ]
         }
 
+        if (part.type === "skill") {
+          const resolved = yield* skill.get(part.name).pipe(Effect.orDie)
+          if (!resolved) return [{ ...part, messageID: info.id, sessionID: input.sessionID }]
+          return [
+            { ...part, messageID: info.id, sessionID: input.sessionID },
+            {
+              messageID: info.id,
+              sessionID: input.sessionID,
+              type: "text" as const,
+              synthetic: true,
+              text: `## Skill: ${resolved.name}\n\n${resolved.content.trim()}`,
+            },
+          ]
+        }
+
         return [{ ...part, messageID: info.id, sessionID: input.sessionID }]
       })
 
@@ -1669,6 +1686,7 @@ export const defaultLayer = Layer.suspend(() =>
         SystemPrompt.defaultLayer,
         LLM.defaultLayer,
         Reference.defaultLayer,
+        Skill.defaultLayer,
         CrossSpawnSpawner.defaultLayer,
         RuntimeFlags.defaultLayer,
         EventV2Bridge.defaultLayer,
@@ -1699,6 +1717,7 @@ export const PromptInput = Schema.Struct({
       SessionLegacy.TextPartInput,
       SessionLegacy.FilePartInput,
       SessionLegacy.AgentPartInput,
+      SessionLegacy.SkillPartInput,
       SessionLegacy.SubtaskPartInput,
     ]).annotate({ discriminator: "type" }),
   ),
