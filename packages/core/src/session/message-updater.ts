@@ -146,6 +146,7 @@ export function update(adapter: Adapter, event: SessionEvent.Event) {
             text: event.data.text,
             id: event.id,
             type: "synthetic",
+            metadata: event.metadata,
             time: { created: event.data.timestamp },
           }),
         )
