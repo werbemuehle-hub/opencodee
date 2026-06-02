@@ -8,6 +8,7 @@ import { ChildProcess } from "effect/unstable/process"
 import { AppProcess } from "@opencode-ai/core/process"
 import * as Filesystem from "../../../../util/filesystem"
 import * as Process from "../../../../util/process"
+import { get } from "../config/tui"
 
 const writeWithStdin = (cmd: string[], text: string): Promise<void> =>
   Effect.runPromise(
@@ -135,16 +136,52 @@ const getCopyMethod = lazy(async () => {
   }
 
   if (os === "linux") {
+    const config = await get()
+    const selection = config.linux_clipboard_selection ?? "both"
+
     if (process.env["WAYLAND_DISPLAY"] && which("wl-copy")) {
-      console.log("clipboard: using wl-copy")
+      console.log(`clipboard: using wl-copy (${selection})`)
+      if (selection === "primary") {
+        return (text: string) => writeWithStdin(["wl-copy", "-p"], text)
+      }
+      if (selection === "both") {
+        return async (text: string) => {
+          await Promise.allSettled([
+            writeWithStdin(["wl-copy", "-p"], text),
+            writeWithStdin(["wl-copy"], text),
+          ])
+        }
+      }
       return (text: string) => writeWithStdin(["wl-copy"], text)
     }
     if (which("xclip")) {
-      console.log("clipboard: using xclip")
+      console.log(`clipboard: using xclip (${selection})`)
+      if (selection === "primary") {
+        return (text: string) => writeWithStdin(["xclip", "-selection", "primary"], text)
+      }
+      if (selection === "both") {
+        return async (text: string) => {
+          await Promise.allSettled([
+            writeWithStdin(["xclip", "-selection", "primary"], text),
+            writeWithStdin(["xclip", "-selection", "clipboard"], text),
+          ])
+        }
+      }
       return (text: string) => writeWithStdin(["xclip", "-selection", "clipboard"], text)
     }
     if (which("xsel")) {
-      console.log("clipboard: using xsel")
+      console.log(`clipboard: using xsel (${selection})`)
+      if (selection === "primary") {
+        return (text: string) => writeWithStdin(["xsel", "--primary", "--input"], text)
+      }
+      if (selection === "both") {
+        return async (text: string) => {
+          await Promise.allSettled([
+            writeWithStdin(["xsel", "--primary", "--input"], text),
+            writeWithStdin(["xsel", "--clipboard", "--input"], text),
+          ])
+        }
+      }
       return (text: string) => writeWithStdin(["xsel", "--clipboard", "--input"], text)
     }
   }
