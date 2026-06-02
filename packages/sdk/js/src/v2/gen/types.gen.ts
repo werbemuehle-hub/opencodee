@@ -2228,6 +2228,7 @@ export type Command = {
 
 export type Agent = {
   name: string
+  category?: string
   description?: string
   mode: "subagent" | "primary" | "all"
   native?: boolean
