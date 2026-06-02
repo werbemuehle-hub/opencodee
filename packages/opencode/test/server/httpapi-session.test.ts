@@ -22,9 +22,8 @@ import * as HttpSessionError from "../../src/server/routes/instance/httpapi/hand
 import { SessionPaths } from "../../src/server/routes/instance/httpapi/groups/session"
 import { Session } from "@/session/session"
 import { MessageID, PartID, SessionID, type SessionID as SessionIDType } from "../../src/session/schema"
-import { MessageV2 } from "../../src/session/message-v2"
 import { Database } from "@opencode-ai/core/database/database"
-import { SessionMessageTable, SessionTable } from "@opencode-ai/core/session/sql"
+import { MessageTable, SessionMessageTable, SessionTable } from "@opencode-ai/core/session/sql"
 import { SessionMessage } from "@opencode-ai/core/session/message"
 import { ModelV2 } from "@opencode-ai/core/model"
 import { ProviderV2 } from "@opencode-ai/core/provider"
@@ -180,6 +179,59 @@ const insertCorruptV2Message = (sessionID: SessionIDType, time = 1) =>
       ])
       .run()
       .pipe(Effect.orDie)
+  })
+
+const insertLegacyMessageV2Assistant = (sessionID: SessionIDType, parentID: MessageID) =>
+  Effect.gen(function* () {
+    const { db } = yield* Database.Service
+    yield* db
+      .insert(MessageTable)
+      .values({
+        id: MessageID.ascending(),
+        session_id: sessionID,
+        time_created: 1,
+        time_updated: 1,
+        data: {
+          role: "assistant",
+          time: { created: 1, completed: 1 },
+          parentID,
+          modelID: ProviderV2.ModelID.make("test"),
+          providerID: ProviderV2.ID.make("test"),
+          mode: "build",
+          path: { cwd: "/tmp", root: "/tmp" },
+          cost: 0,
+          tokens: {
+            input: 0,
+            output: 0,
+            reasoning: 0,
+            cache: { read: 0, write: 0 },
+          },
+        } as unknown as NonNullable<(typeof MessageTable.$inferInsert)["data"]>,
+      })
+      .run()
+      .pipe(Effect.orDie)
+  })
+
+const insertLegacyMessageV2User = (sessionID: SessionIDType) =>
+  Effect.gen(function* () {
+    const id = MessageID.ascending()
+    const { db } = yield* Database.Service
+    yield* db
+      .insert(MessageTable)
+      .values({
+        id,
+        session_id: sessionID,
+        time_created: 1,
+        time_updated: 1,
+        data: {
+          role: "user",
+          time: { created: 1 },
+          model: { providerID: ProviderV2.ID.make("test"), modelID: ProviderV2.ModelID.make("test") },
+        } as unknown as NonNullable<(typeof MessageTable.$inferInsert)["data"]>,
+      })
+      .run()
+      .pipe(Effect.orDie)
+    return id
   })
 
 const setLegacySummaryDiff = (sessionID: SessionIDType) =>
@@ -631,6 +683,35 @@ describe("session HttpApi", () => {
 
         expect(response.status).toBe(200)
         expect((yield* json<Session.Info>(response)).summary?.diffs).toEqual([{ additions: 1, deletions: 0 }])
+      }),
+    { git: true, config: { formatter: false, lsp: false } },
+  )
+
+  it.instance(
+    "serves legacy messages missing agent",
+    () =>
+      Effect.gen(function* () {
+        const test = yield* TestInstance
+        const session = yield* createSession({ title: "legacy messages" })
+        const userID = yield* insertLegacyMessageV2User(session.id)
+        yield* insertLegacyMessageV2Assistant(session.id, userID)
+
+        const headers = { "x-opencode-directory": test.directory }
+        const response = yield* request(`${pathFor(SessionPaths.messages, { sessionID: session.id })}?limit=80`, {
+          headers,
+        })
+        const messages = yield* json<SessionLegacy.WithParts[]>(response)
+
+        expect(response.status).toBe(200)
+        expect(messages.find((item) => item.info.role === "user")?.info).toMatchObject({
+          role: "user",
+          agent: "build",
+          model: { providerID: "test", modelID: "test" },
+        })
+        expect(messages.find((item) => item.info.role === "assistant")?.info).toMatchObject({
+          role: "assistant",
+          agent: "build",
+        })
       }),
     { git: true, config: { formatter: false, lsp: false } },
   )
