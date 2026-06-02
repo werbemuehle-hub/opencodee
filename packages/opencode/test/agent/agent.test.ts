@@ -463,6 +463,24 @@ it.instance("Agent.get returns undefined for non-existent agent", () =>
   }),
 )
 
+it.instance("Agent.get resolves display-name agents by short alias", () =>
+  Effect.gen(function* () {
+    const atlas = yield* load((svc) => svc.get("atlas"))
+    expect(atlas?.description).toBe("Atlas")
+  }),
+  {
+    config: {
+      agent: {
+        "\u200B\u200B\u200B\u200BAtlas - Plan Executor": {
+          name: "\u200B\u200B\u200B\u200BAtlas - Plan Executor",
+          description: "Atlas",
+          mode: "primary",
+        },
+      },
+    },
+  },
+)
+
 it.instance("default permission includes doom_loop and external_directory as ask", () =>
   Effect.gen(function* () {
     const build = yield* load((svc) => svc.get("build"))
